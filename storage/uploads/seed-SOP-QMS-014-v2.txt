@@ -1,0 +1,6 @@
+CPHL Controlled Document (DEMO)
+SOP-QMS-014 v2.0 — Sample Custody & Transport Verification
+
+1. Purpose: Standardize custody handover checks including cold-chain temperature verification.
+2. Scope: Receiving bay, reference diagnostic labs, and genomics intake.
+3. Updated per QMS Lead feedback on barcode scan reconciliation.

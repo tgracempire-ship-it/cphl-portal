@@ -1,0 +1,477 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  fullName        String
+  title           String   @default("")
+  passwordHash    String
+  // Roles: GENERAL_USER | TIER2_MEMBER | TIER2_LEADER | SYSADMIN | AUDITOR
+  role            String   @default("GENERAL_USER")
+  // Units: GENERAL | QMS | SAFETY
+  unit            String   @default("GENERAL")
+  // Clearance: CLEARED | PENDING_RETRAINING | RESTRICTED
+  clearanceStatus String   @default("CLEARED")
+  isActive        Boolean  @default(true)
+  dashboardPrefs  String   @default("{}")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sessions            Session[]
+  programEnrollments  ProgramEnrollment[]
+  courseEnrollments   Enrollment[]
+  quizAttempts        QuizAttempt[]
+  certificates        Certificate[]
+  uploadedDocuments   Document[]          @relation("DocumentUploader")
+  documentVersions    DocumentVersion[]   @relation("VersionUploader")
+  documentComments    DocumentComment[]
+  initiatedProjects   Project[]           @relation("ProjectInitiator")
+  projectMemberships  ProjectMember[]
+  assignedTasks       ProjectTask[]       @relation("TaskAssignee")
+  projectReviews      ProjectReview[]
+  reportedIncidents   Incident[]          @relation("IncidentReporter")
+  ownedCapas          CapaAction[]        @relation("CapaOwner")
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  createdAnnouncements Announcement[]
+  createdEvents       CalendarEvent[]
+
+  @@index([role, unit])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Program {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  requiredTrainings ProgramTraining[]
+  enrollments       ProgramEnrollment[]
+}
+
+model ProgramEnrollment {
+  id         String   @id @default(cuid())
+  userId     String
+  programId  String
+  assignedAt DateTime @default(now())
+  status     String   @default("ACTIVE") // ACTIVE | PENDING_RETRAINING | CLEARED
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, programId])
+}
+
+model Course {
+  id                 String   @id @default(cuid())
+  code               String   @unique
+  title              String
+  description        String
+  category           String   @default("GENERAL") // BSL3 | GENOMICS | QMS | SAFETY | GENERAL
+  validityDays       Int      @default(365)
+  passingScore       Int      @default(80)
+  maxRetakes         Int      @default(3)
+  hasRefresherTrack  Boolean  @default(false)
+  refresherMinutes   Int?
+  durationMinutes    Int      @default(45)
+  isStandalone       Boolean  @default(true)
+  isPublished        Boolean  @default(true)
+  createdAt          DateTime @default(now())
+
+  programLinks  ProgramTraining[]
+  lessons       CourseLesson[]
+  questions     QuizQuestion[]
+  enrollments   Enrollment[]
+  quizAttempts  QuizAttempt[]
+  certificates  Certificate[]
+}
+
+model ProgramTraining {
+  id           String  @id @default(cuid())
+  programId    String
+  courseId     String
+  isCompulsory Boolean @default(true)
+
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+  course  Course  @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, courseId])
+}
+
+model CourseLesson {
+  id              String  @id @default(cuid())
+  courseId        String
+  orderIndex      Int
+  title           String
+  contentType     String  @default("ARTICLE") // VIDEO | DOCUMENT | ARTICLE
+  contentBody     String
+  mediaUrl        String?
+  disableDownload Boolean @default(false)
+  durationMinutes Int     @default(10)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, orderIndex])
+}
+
+model QuizQuestion {
+  id           String @id @default(cuid())
+  courseId     String
+  prompt       String
+  optionsJson  String // JSON string array
+  correctIndex Int
+  explanation  String @default("")
+  isRefresher  Boolean @default(false)
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId])
+}
+
+model Enrollment {
+  id              String    @id @default(cuid())
+  userId          String
+  courseId        String
+  status          String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | COMPLETED
+  progressPercent Int       @default(0)
+  isMandatory     Boolean   @default(false)
+  startedAt       DateTime?
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+}
+
+model QuizAttempt {
+  id          String   @id @default(cuid())
+  userId      String
+  courseId    String
+  score       Int
+  passed      Boolean
+  answersJson String
+  isRefresher Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, courseId])
+}
+
+model Certificate {
+  id               String   @id @default(cuid())
+  certificateCode  String   @unique
+  userId           String
+  courseId         String
+  issueDate        DateTime @default(now())
+  validityDays     Int
+  expiryDate       DateTime
+  // VALID | EXPIRING_SOON | EXPIRED | RENEWED
+  status           String   @default("VALID")
+  score            Int
+  previousCertId   String?
+  createdAt        DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course       Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  previousCert Certificate?  @relation("CertificateChain", fields: [previousCertId], references: [id])
+  renewals     Certificate[] @relation("CertificateChain")
+  alerts       AlertLog[]
+
+  @@index([userId, status])
+  @@index([expiryDate])
+}
+
+model AlertLog {
+  id            String   @id @default(cuid())
+  certificateId String
+  // 60 | 30 | 7 | 0
+  thresholdDays Int
+  sentAt        DateTime @default(now())
+  channel       String   @default("IN_APP") // IN_APP | EMAIL_STUB
+
+  certificate Certificate @relation(fields: [certificateId], references: [id], onDelete: Cascade)
+
+  @@unique([certificateId, thresholdDays])
+}
+
+model Document {
+  id               String   @id @default(cuid())
+  title            String
+  description      String   @default("")
+  docNumber        String   @unique
+  // QMS | SAFETY | GENERAL
+  unit             String   @default("QMS")
+  category         String   @default("SOP") // SOP | POLICY | REPORT | FORM | EVIDENCE
+  // SUBMITTED | UNDER_REVIEW | REVISIONS_REQUESTED | APPROVED
+  status           String   @default("SUBMITTED")
+  currentVersionId String?
+  uploaderId       String
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  uploader User              @relation("DocumentUploader", fields: [uploaderId], references: [id])
+  versions DocumentVersion[]
+  comments DocumentComment[]
+
+  @@index([unit, status])
+}
+
+model DocumentVersion {
+  id            String   @id @default(cuid())
+  documentId    String
+  versionNumber Int
+  fileName      String
+  storageKey    String
+  mimeType      String
+  sizeBytes     Int
+  sha256        String
+  changeSummary String   @default("")
+  uploadedById  String
+  createdAt     DateTime @default(now())
+
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  uploadedBy User     @relation("VersionUploader", fields: [uploadedById], references: [id])
+
+  @@unique([documentId, versionNumber])
+}
+
+model DocumentComment {
+  id         String   @id @default(cuid())
+  documentId String
+  authorId   String
+  parentId   String?
+  body       String
+  createdAt  DateTime @default(now())
+
+  document    Document            @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  author      User                @relation(fields: [authorId], references: [id])
+  parent      DocumentComment?    @relation("CommentReplies", fields: [parentId], references: [id])
+  replies     DocumentComment[]   @relation("CommentReplies")
+  attachments CommentAttachment[]
+
+  @@index([documentId, createdAt])
+}
+
+model CommentAttachment {
+  id         String   @id @default(cuid())
+  commentId  String
+  fileName   String
+  storageKey String
+  mimeType   String
+  sizeBytes  Int
+  sha256     String
+  createdAt  DateTime @default(now())
+
+  comment DocumentComment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id                   String    @id @default(cuid())
+  code                 String    @unique
+  title                String
+  description          String
+  // QMS | SAFETY | GENERAL
+  unit                 String    @default("GENERAL")
+  // OPEN | IN_PROGRESS | READY_FOR_REVIEW | REVISIONS_REQUESTED | CLOSED
+  status               String    @default("OPEN")
+  priority             String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  externalWorkspaceUrl String?
+  dueDate              DateTime?
+  initiatorId          String
+  closedAt             DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  initiator User            @relation("ProjectInitiator", fields: [initiatorId], references: [id])
+  members   ProjectMember[]
+  tasks     ProjectTask[]
+  reviews   ProjectReview[]
+  incidents Incident[]      @relation("IncidentProject")
+
+  @@index([unit, status])
+  @@index([initiatorId])
+}
+
+model ProjectMember {
+  id        String   @id @default(cuid())
+  projectId String
+  userId    String
+  role      String   @default("ASSIGNEE") // ASSIGNEE | REVIEWER
+  addedAt   DateTime @default(now())
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, userId])
+}
+
+model ProjectTask {
+  id          String    @id @default(cuid())
+  projectId   String
+  parentId    String?
+  title       String
+  isCompleted Boolean   @default(false)
+  assigneeId  String?
+  dueDate     DateTime?
+  createdAt   DateTime  @default(now())
+
+  project  Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  parent   ProjectTask?  @relation("SubTasks", fields: [parentId], references: [id], onDelete: Cascade)
+  subtasks ProjectTask[] @relation("SubTasks")
+  assignee User?         @relation("TaskAssignee", fields: [assigneeId], references: [id])
+
+  @@index([projectId])
+}
+
+model ProjectReview {
+  id         String   @id @default(cuid())
+  projectId  String
+  reviewerId String
+  decision   String   // COMMENT | READY_FOR_REVIEW | REVISIONS_REQUESTED | APPROVED | CLOSED
+  feedback   String
+  createdAt  DateTime @default(now())
+
+  project  Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  reviewer User    @relation(fields: [reviewerId], references: [id])
+
+  @@index([projectId, createdAt])
+}
+
+model Incident {
+  id              String   @id @default(cuid())
+  referenceCode   String   @unique
+  // INCIDENT | NEAR_MISS
+  type            String   @default("NEAR_MISS")
+  severity        String   @default("LOW") // LOW | MEDIUM | HIGH | CRITICAL
+  title           String
+  description     String
+  locationArea    String
+  occurredAt      DateTime @default(now())
+  // OPEN | INVESTIGATING | CAPA_IN_PROGRESS | RESOLVED | CLOSED
+  status          String   @default("OPEN")
+  reporterId      String
+  linkedProjectId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  reporter      User         @relation("IncidentReporter", fields: [reporterId], references: [id])
+  linkedProject Project?     @relation("IncidentProject", fields: [linkedProjectId], references: [id])
+  capas         CapaAction[]
+
+  @@index([status, severity])
+}
+
+model CapaAction {
+  id          String    @id @default(cuid())
+  incidentId  String
+  // CORRECTIVE | PREVENTIVE
+  actionType  String    @default("CORRECTIVE")
+  title       String
+  description String
+  ownerId     String
+  dueDate     DateTime?
+  // OPEN | IN_PROGRESS | VERIFIED | CLOSED
+  status      String    @default("OPEN")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  incident Incident @relation(fields: [incidentId], references: [id], onDelete: Cascade)
+  owner    User     @relation("CapaOwner", fields: [ownerId], references: [id])
+
+  @@index([incidentId])
+}
+
+model CalendarEvent {
+  id          String   @id @default(cuid())
+  title       String
+  description String   @default("")
+  // QMS_AUDIT | SAFETY_DRILL | TRAINING_COHORT | GENERAL
+  eventType   String   @default("GENERAL")
+  unit        String   @default("GENERAL")
+  startsAt    DateTime
+  endsAt      DateTime
+  location    String   @default("")
+  createdById String
+  createdAt   DateTime @default(now())
+
+  createdBy User @relation(fields: [createdById], references: [id])
+
+  @@index([startsAt])
+}
+
+model Announcement {
+  id          String   @id @default(cuid())
+  title       String
+  summary     String
+  body        String
+  category    String   @default("GENERAL") // OUTBREAK_BRIEF | NEWS | TRAINING | POLICY
+  isPublic    Boolean  @default(false)
+  publishedAt DateTime @default(now())
+  authorId    String
+
+  author User @relation(fields: [authorId], references: [id])
+
+  @@index([isPublic, publishedAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  // LOW | NORMAL | HIGH | URGENT
+  priority  String   @default("NORMAL")
+  category  String   @default("SYSTEM") // CERTIFICATE | DOCUMENT | PROJECT | SAFETY | SYSTEM
+  linkUrl   String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model AuditLog {
+  id            String   @id @default(cuid())
+  actorId       String?
+  actorEmail    String
+  actorRole     String
+  action        String
+  entityType    String
+  entityId      String
+  previousState String?
+  newState      String?
+  metadata      String?
+  createdAt     DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}

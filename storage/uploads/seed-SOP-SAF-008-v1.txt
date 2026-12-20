@@ -1,0 +1,5 @@
+CPHL Safety Guidance (DEMO)
+SOP-SAF-008 v1.0 — Decontamination Log Reconciliation
+
+High-level administrative procedure for verifying autoclave biological indicator logs.
+(Demo placeholder — no sensitive facility floorplans included.)

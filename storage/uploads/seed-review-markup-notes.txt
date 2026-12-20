@@ -1,0 +1,3 @@
+Review Markup Notes (DEMO)
+Line 14: Please clarify cold-chain excursion escalation threshold.
+Line 28: Add reference to CAPA linkage form.
