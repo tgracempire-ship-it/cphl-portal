@@ -89,17 +89,13 @@ export async function createSession(userId: string): Promise<string> {
   const rawToken = signStatelessSession(userId, expiresAt.getTime());
   const tokenHash = hashToken(rawToken);
 
-  try {
-    await prisma.session.create({
-      data: {
-        tokenHash,
-        userId,
-        expiresAt,
-      },
-    });
-  } catch {
-    // Fallback if serverless cold instance has read-only/transient session table
-  }
+  await prisma.session.create({
+    data: {
+      tokenHash,
+      userId,
+      expiresAt,
+    },
+  });
 
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
@@ -129,49 +125,33 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
     const rawToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
     if (!rawToken) return null;
 
+    // Verify HMAC integrity & expiry before hitting PostgreSQL
+    if (!verifyStatelessSession(rawToken)) return null;
+
     const tokenHash = hashToken(rawToken);
     const session = await prisma.session.findUnique({
       where: { tokenHash },
       include: { user: true },
     });
 
-    if (session) {
-      if (session.expiresAt.getTime() < Date.now()) {
-        await prisma.session
-          .deleteMany({ where: { id: session.id } })
-          .catch(() => {});
-        return null;
-      }
-      if (!session.user.isActive) return null;
-      return {
-        id: session.user.id,
-        email: session.user.email,
-        fullName: session.user.fullName,
-        title: session.user.title,
-        role: session.user.role as UserRole,
-        unit: session.user.unit as UserUnit,
-        clearanceStatus: session.user.clearanceStatus,
-        isActive: session.user.isActive,
-      };
+    if (!session) return null;
+    if (session.expiresAt.getTime() < Date.now()) {
+      await prisma.session
+        .deleteMany({ where: { id: session.id } })
+        .catch(() => {});
+      return null;
     }
-
-    // Stateless signed fallback for ephemeral Vercel SQLite instances
-    const verified = verifyStatelessSession(rawToken);
-    if (!verified) return null;
-    const user = await prisma.user.findUnique({
-      where: { id: verified.userId },
-    });
-    if (!user || !user.isActive) return null;
+    if (!session.user.isActive) return null;
 
     return {
-      id: user.id,
-      email: user.email,
-      fullName: user.fullName,
-      title: user.title,
-      role: user.role as UserRole,
-      unit: user.unit as UserUnit,
-      clearanceStatus: user.clearanceStatus,
-      isActive: user.isActive,
+      id: session.user.id,
+      email: session.user.email,
+      fullName: session.user.fullName,
+      title: session.user.title,
+      role: session.user.role as UserRole,
+      unit: session.user.unit as UserUnit,
+      clearanceStatus: session.user.clearanceStatus,
+      isActive: session.user.isActive,
     };
   } catch {
     return null;
