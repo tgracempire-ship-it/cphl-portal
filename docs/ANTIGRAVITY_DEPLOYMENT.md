@@ -40,6 +40,13 @@ Never commit `.env` files, never expose secrets via `NEXT_PUBLIC_*`, and never p
 - **Supabase Free Plan:** 500 MB PostgreSQL database size, 1 GB Storage capacity, 50 MB max single-file Storage object size (enforced at 45 MB for videos and 15 MB for documents in app validation), 5 GB egress/month. **Inactivity Pause:** Supabase Free projects pause after **7 consecutive days of database inactivity** and must be resumed from the Supabase Dashboard (or kept active via scheduled institutional usage).
 - **Vercel Hobby (Free):** ~4.5 MB serverless request-body cap (mitigated via direct signed uploads to Supabase Storage) and serverless execution duration limits; non-commercial demonstration/testing scope under Hobby terms.
 
+## Deployed Free-Tier Targets (25 December 2026)
+
+- **Frontend URL (Vercel Hobby):** `https://cphl-portal.vercel.app` (Project `cphl-portal`, ID `prj_Bq2WuhTJZILS07LF9la2pH8cisLD`, `Root Directory: frontend`)
+- **Backend URL (Render Free):** `https://cphl-backend.onrender.com` (Service `cphl-backend`, ID `srv-dcmrp82vcj2c73bja4gg`, Region `Frankfurt (EU Central)`, `Root Directory: backend`, Instance `Free · $0/month`)
+- **Database & Private Storage (Supabase Free):** Project `cphl-portal` (Region `eu-central-1` Frankfurt), private Storage bucket `cphl-documents` (`public: false`)
+- **GitHub Repository:** `https://github.com/tgracempire-ship-it/cphl-portal` (`main`)
+
 ## Rollback Procedure
 
 1. **Frontend Rollback:** In Vercel (`cphl-portal` -> Deployments), promote the previous known-good production deployment, or revert the Git commit on `main` (`git revert <commit-sha> && git push origin main`).
