@@ -1,147 +1,104 @@
 import { test, expect } from "@playwright/test";
 
-// Run only against a local/demo database: these tests create labelled demonstration records.
-test("controlled document upload, immutable version, attached review and approval", async ({
+test("unit lead authors a 6-week video course, edits & imports exam questions, and inspects staff marks", async ({
   page,
 }) => {
-  await page.request.post("/api/auth/login", {
-    data: { email: "qms.lead@cphl.demo", password: "CphlDemo!2026" },
-  });
-  const title = `E2E demonstration review ${Date.now()}`;
-  await page.goto("/documents");
-  await page.getByRole("button", { name: "Upload Document" }).click();
-  await page.getByLabel("Document Title").fill(title);
-  await page
-    .locator("#doc-file")
-    .setInputFiles({
-      name: "demonstration.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(
-        "Demonstration procedure, version one. No clinical data.",
-      ),
-    });
-  await page.getByRole("button", { name: "Submit Document" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-  await expect(
-    page.getByText("Version 1", { exact: false }).first(),
-  ).toBeVisible();
-  await page
-    .getByPlaceholder("Change summary (e.g., Addressed Lead feedback)")
-    .fill("Demonstration version increment");
-  await page
-    .locator("input[type=file]")
-    .last()
-    .setInputFiles({
-      name: "demonstration-v2.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from(
-        "Demonstration procedure, version two. No clinical data.",
-      ),
-    });
-  await page.getByRole("button", { name: "Upload Version 2" }).click();
-  await expect(
-    page.getByText("demonstration-v2.txt", { exact: false }),
-  ).toBeVisible();
-  await expect(
-    page.getByText("demonstration.txt", { exact: false }),
-  ).toBeVisible();
-  await page
-    .getByLabel("Add Review Comment")
-    .fill("E2E demonstration review with evidence.");
-  await page
-    .locator("input[type=file]")
-    .first()
-    .setInputFiles({
-      name: "review-evidence.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Demonstration review evidence."),
-    });
-  await page.getByRole("button", { name: "Post Comment" }).click();
-  await expect(
-    page.getByText("E2E demonstration review with evidence.", { exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /review-evidence.txt/ }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Approve Document" }).click();
-  await expect(
-    page.getByText("Document status updated to Approved."),
-  ).toBeVisible();
-});
+  test.setTimeout(120_000);
+  const code = `QMS-E2E-${Date.now().toString().slice(-6)}`;
+  let createdCourseId: string | null = null;
 
-test("project creation validates workspace URLs and preserves task/review/closure flows", async ({
-  page,
-}) => {
-  await page.request.post("/api/auth/login", {
-    data: { email: "qms.lead@cphl.demo", password: "CphlDemo!2026" },
-  });
-  const title = `E2E demonstration project ${Date.now()}`;
-  await page.goto("/projects");
-  await page.getByRole("button", { name: "New Project" }).click();
-  await page.getByLabel("Project Title").fill(title);
-  await page
-    .getByLabel("Description & Deliverables")
-    .fill("Demonstration frontend regression project, no operational data.");
-  const workspace = page.getByLabel(
-    "External Google Doc / Sheet URL (optional)",
-  );
-  await workspace.fill("https://example.com/unapproved-workspace");
-  await page
-    .getByRole("button", { name: "Create Project", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(
-    page
-      .getByText(/Google Docs|Google Drive|Google Workspace|docs.google.com/)
-      .last(),
-  ).toBeVisible();
-  await workspace.fill("https://docs.google.com/document/d/demo-reference");
-  await page
-    .getByRole("button", { name: "Create Project", exact: true })
-    .click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
-  const projectId = page.url().split("/").pop()!;
-  await expect(
-    page.getByRole("link", { name: "Open Google Workspace" }),
-  ).toHaveAttribute(
-    "href",
-    "https://docs.google.com/document/d/demo-reference",
-  );
-  await page
-    .getByPlaceholder("Add a new deliverable task…")
-    .fill("Demonstration deliverable");
-  await page.getByRole("button", { name: "Add", exact: true }).click();
-  await page.getByRole("button", { name: /Demonstration deliverable/ }).click();
-  await expect(page.getByText("100%", { exact: true })).toBeVisible();
-  await page
-    .getByLabel("Feedback / Notes (@mentions supported)")
-    .fill("Demonstration progress update.");
-  await page.getByRole("button", { name: "Submit Review Update" }).click();
-  await expect(
-    page.getByText("Demonstration progress update.", { exact: true }),
-  ).toBeVisible();
-  await page.request.post("/api/auth/logout");
-  await page.request.post("/api/auth/login", {
-    data: { email: "staff@cphl.demo", password: "CphlDemo!2026" },
-  });
-  const rejected = await page.request.post(
-    `/api/projects/${projectId}/reviews`,
-    { data: { decision: "CLOSED", feedback: "Must not be permitted" } },
-  );
-  expect(rejected.status()).toBe(403);
-  await page.request.post("/api/auth/logout");
-  await page.request.post("/api/auth/login", {
-    data: { email: "qms.lead@cphl.demo", password: "CphlDemo!2026" },
-  });
-  // A previous router.refresh can finish during the API-only role switch.
-  // Navigate explicitly to the project under the newly established session.
-  await page.goto(`/projects/${projectId}`);
-  await page.getByLabel("Action / Status Update").selectOption("CLOSED");
-  await page
-    .getByLabel("Feedback / Notes (@mentions supported)")
-    .fill("Demonstration closure after review.");
-  await page.getByRole("button", { name: "Submit Review Update" }).click();
-  await expect(
-    page.getByText(/This project has been explicitly closed/),
-  ).toBeVisible();
+  try {
+    await page.request.post("/api/auth/login", {
+      data: { email: "qms.lead@cphl.demo", password: "CphlDemo!2026" },
+    });
+
+    // QMS Lead must be blocked from authoring a SAFETY course
+    const crossUnit = await page.request.post("/api/training/courses", {
+      data: {
+        code: `SAF-BLOCKED-${Date.now()}`,
+        title: "Unauthorized Safety Course",
+        description: "Should fail server-side unit check",
+        unit: "SAFETY",
+        validityDays: 42,
+      },
+    });
+    expect(crossUnit.status()).toBe(403);
+
+    await page.goto("/studio");
+    await page.getByRole("button", { name: "New Course" }).click();
+    const courseDialog = page.getByRole("dialog");
+    await courseDialog.getByLabel("Course Code").fill(code);
+    await courseDialog
+      .getByLabel("Course Title")
+      .fill(`E2E demonstration QMS refresher ${code}`);
+    await courseDialog
+      .getByLabel("Description")
+      .fill("6-week recurring online competency check fixture.");
+    await courseDialog.getByRole("button", { name: "Create Course" }).click();
+
+    await expect(
+      page.getByText(`Created course ${code}.`, { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+
+    const previewHref = await page
+      .getByRole("link", { name: /Preview Learner View/ })
+      .getAttribute("href");
+    createdCourseId = previewHref ? previewHref.split("/").pop() || null : null;
+
+    // Upload a valid minimal ISO-BMFF MP4 training video
+    await page.getByRole("button", { name: "Upload Video / Module" }).click();
+    await page.getByLabel("Module Title").fill("E2E Video Walkthrough");
+    const mp4Stub = Buffer.from([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d,
+      0x00, 0x00, 0x02, 0x00, 0x69, 0x73, 0x6f, 0x6d, 0x69, 0x73, 0x6f, 0x32,
+    ]);
+    await page.locator("#lesson-file").setInputFiles({
+      name: "qms-walkthrough.mp4",
+      mimeType: "video/mp4",
+      buffer: mp4Stub,
+    });
+    await page.getByRole("button", { name: "Save Module" }).click();
+    await expect(
+      page.getByText(/Added module "E2E Video Walkthrough"/),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // Add an exam question and then edit it
+    await page.getByRole("button", { name: "Add Question" }).click();
+    await page
+      .getByLabel("Question Prompt")
+      .fill("How frequently does this QMS check recur?");
+    await page.getByLabel("Option 1", { exact: true }).fill("Every 6 weeks");
+    await page.getByLabel("Option 2", { exact: true }).fill("Every 10 years");
+    await page.getByRole("button", { name: "Save Question" }).click();
+    await expect(
+      page.getByText("Added new assessment question."),
+    ).toBeVisible({ timeout: 30_000 });
+
+    await page.getByRole("button", { name: "Edit question 1" }).click();
+    await page
+      .getByLabel("Question Prompt")
+      .fill("Updated: What is the recurring interval for this QMS check?");
+    await page.getByRole("button", { name: "Update Question" }).click();
+    await expect(
+      page.getByText("Updated assessment question."),
+    ).toBeVisible({ timeout: 30_000 });
+
+    // Verify learner view streams the video and grades the assessment into Marks & Expiry
+    await page.getByRole("link", { name: /Preview Learner View/ }).click();
+    await expect(page.locator("video")).toBeVisible({ timeout: 30_000 });
+    await page
+      .getByRole("radio", { name: "Every 6 weeks", exact: true })
+      .check();
+    await page.getByRole("button", { name: "Submit Assessment" }).click();
+    await expect(page.getByText(/PASSED! E-Certificate Issued/)).toBeVisible({
+      timeout: 30_000,
+    });
+
+    await page.goto("/gradebook");
+    await expect(page.getByText(code).first()).toBeVisible();
+  } finally {
+    if (createdCourseId) {
+      await page.request.delete(`/api/training/courses/${createdCourseId}`);
+    }
+  }
 });

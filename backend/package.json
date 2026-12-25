@@ -1,0 +1,31 @@
+{
+  "name": "@cphl/backend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 4000",
+    "build": "node scripts/prisma-generate.mjs && next build",
+    "start": "node scripts/start.mjs",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "node scripts/prisma-generate.mjs",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.6.7",
+    "@cphl/shared": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5",
+    "prisma": "^6.19.3",
+    "tsx": "^4.23.16"
+  }
+}

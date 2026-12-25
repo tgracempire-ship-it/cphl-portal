@@ -98,7 +98,7 @@ test("public page has no serious or critical automated accessibility violations"
   ).toEqual([]);
 });
 
-test("login form signs in and shows the role-specific QMS workspace", async ({
+test("login form signs in and shows the role-specific QMS training workspace", async ({
   page,
 }) => {
   await page.goto("/login");
@@ -118,15 +118,15 @@ test("login form signs in and shows the role-specific QMS workspace", async ({
   ).toBeFocused();
 });
 
-test("document dialog contains keyboard focus and closes with Escape", async ({
+test("Training Studio course dialog contains keyboard focus and closes with Escape", async ({
   page,
 }) => {
   await login(page, "qms.lead@cphl.demo");
-  await page.goto("/documents");
-  await page.getByRole("button", { name: "Upload Document" }).click();
+  await page.goto("/studio");
+  await page.getByRole("button", { name: "New Course" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
-  await page.getByLabel("Document Title").fill("Keyboard accessibility check");
+  await dialog.getByLabel("Course Title").fill("Keyboard accessibility check");
   for (let i = 0; i < 14; i++) {
     await page.keyboard.press("Tab");
     expect(
@@ -136,7 +136,7 @@ test("document dialog contains keyboard focus and closes with Escape", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(
-    page.getByRole("button", { name: "Upload Document" }),
+    page.getByRole("button", { name: "New Course" }),
   ).toBeFocused();
 });
 
@@ -169,7 +169,7 @@ test("collapsed sidebar fits its controls and search distinguishes loading from 
   });
   await page.getByRole("button", { name: "Search portal" }).click();
   await page
-    .getByLabel("Search documents, projects and courses")
+    .getByLabel("Search courses, programs and certificates")
     .fill("unmatched");
   await expect(page.getByRole("status")).toHaveText(
     "Searching permitted records…",
@@ -188,13 +188,7 @@ test("portal pages recover to login after the browser session is cleared", async
   await context.clearCookies();
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  for (const route of [
-    "/dashboard",
-    "/documents",
-    "/projects",
-    "/training",
-    "/safety",
-  ]) {
+  for (const route of ["/dashboard", "/training", "/studio", "/gradebook"]) {
     await page.goto(route);
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByLabel("Institutional Email")).toBeVisible();
@@ -202,7 +196,7 @@ test("portal pages recover to login after the browser session is cleared", async
   expect(errors).toEqual([]);
 });
 
-test("staff training deep link opens certificates and protected admin redirects", async ({
+test("staff training deep link opens certificates and protected studio/gradebook/admin redirect", async ({
   page,
 }) => {
   await login(page, "staff@cphl.demo");
@@ -214,8 +208,10 @@ test("staff training deep link opens certificates and protected admin redirects"
   await expect(
     page.getByRole("columnheader", { name: "Certificate", exact: true }),
   ).toBeVisible();
-  await page.goto("/admin");
-  await expect(page).toHaveURL(/dashboard/);
+  for (const restricted of ["/studio", "/gradebook", "/admin"]) {
+    await page.goto(restricted);
+    await expect(page).toHaveURL(/dashboard/);
+  }
 });
 
 test("auditor retains read-only UI and server restrictions", async ({
@@ -226,13 +222,13 @@ test("auditor retains read-only UI and server restrictions", async ({
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Compliance overview",
   );
-  await page.goto("/documents");
+  await page.goto("/gradebook?tab=expiry");
   await expect(
-    page.getByRole("button", { name: "Upload Document" }),
+    page.getByRole("button", { name: "Notify" }),
   ).toHaveCount(0);
   for (const [url, method] of [
-    ["/api/documents", "POST"],
-    ["/api/projects", "POST"],
+    ["/api/training/courses", "POST"],
+    ["/api/uploads/authorize", "POST"],
     ["/api/calendar", "POST"],
     ["/api/notifications", "PATCH"],
     ["/api/admin/users", "PATCH"],
@@ -248,10 +244,9 @@ test("major staff modules remain responsive and readable", async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     for (const route of [
       "/dashboard",
-      "/documents",
-      "/projects",
       "/training",
-      "/safety",
+      "/studio",
+      "/gradebook",
       "/calendar",
       "/notifications",
       "/audit",
@@ -264,14 +259,16 @@ test("major staff modules remain responsive and readable", async ({ page }) => {
   }
 });
 
-test("Safety workspace gives incidents priority", async ({ page }) => {
+test("Safety workspace highlights expiring biosafety certificates", async ({
+  page,
+}) => {
   await login(page, "safety.lead@cphl.demo");
   await page.goto("/dashboard");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Safety oversight",
   );
   await expect(
-    page.getByRole("heading", { name: "Safety events to follow up" }),
+    page.getByRole("heading", { name: "Expiring & expired certificates" }),
   ).toBeVisible();
 });
 

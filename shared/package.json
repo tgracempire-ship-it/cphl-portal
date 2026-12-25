@@ -1,0 +1,10 @@
+{
+  "name": "@cphl/shared",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./rbac": "./src/rbac.ts",
+    "./transport": "./src/transport.ts",
+    "./views": "./src/views.ts"
+  }
+}

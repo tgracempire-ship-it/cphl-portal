@@ -1,19 +1,16 @@
 import { test, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID, scryptSync } from "node:crypto";
-import path from "node:path";
+import fs from "node:fs";
 
 test("assessment renews a certificate while preserving its predecessor", async ({
   page,
 }) => {
-  // An isolated learner and neutral demonstration course protect the seeded role scenarios.
-  const db = new PrismaClient({
-    datasources: {
-      db: {
-        url: `file:${path.resolve("prisma/dev.db").replaceAll("\\", "/")}`,
-      },
-    },
-  });
+  test.setTimeout(120_000);
+  if (!process.env.DATABASE_URL && fs.existsSync("backend/.env")) {
+    process.loadEnvFile("backend/.env");
+  }
+  const db = new PrismaClient();
   const fixture = randomUUID().slice(0, 8);
   const email = `e2e-${fixture}@cphl.demo`;
   const password = "CphlDemo!2026";
@@ -33,11 +30,13 @@ test("assessment renews a certificate while preserving its predecessor", async (
       title: "Demonstration digital orientation",
       description:
         "Neutral interface regression fixture. No laboratory procedures.",
-      validityDays: 90,
+      unit: "GENERAL",
+      validityDays: 42,
       lessons: {
         create: {
           orderIndex: 1,
           title: "Using this demonstration",
+          contentType: "ARTICLE",
           contentBody:
             "This is an interface regression fixture, not an operational course.",
           disableDownload: true,
@@ -60,9 +59,9 @@ test("assessment renews a certificate while preserving its predecessor", async (
       certificateCode: `E2E-OLD-${fixture}`,
       userId: learner.id,
       courseId: course.id,
-      validityDays: 90,
+      validityDays: 42,
       expiryDate: new Date(Date.now() - 86400000),
-      issueDate: new Date(Date.now() - 91 * 86400000),
+      issueDate: new Date(Date.now() - 43 * 86400000),
       status: "EXPIRED",
       score: 100,
     },
@@ -95,7 +94,6 @@ test("assessment renews a certificate while preserving its predecessor", async (
     });
   } finally {
     await page.request.post("/api/auth/logout");
-    // Delete only fixture-owned rows; production/demo history belonging to existing users is untouched.
     await db.certificate.updateMany({
       where: { userId: learner.id },
       data: { previousCertId: null },

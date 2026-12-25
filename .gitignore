@@ -48,3 +48,12 @@ next-env.d.ts
 /.impeccable/questions/
 /storage/uploads/*
 !/storage/uploads/seed-*
+
+# Independently deployable applications
+**/node_modules/
+**/.next/
+**/.vercel/
+*.db
+*.db-journal
+/backend/storage/uploads/*
+!/backend/storage/uploads/seed-*

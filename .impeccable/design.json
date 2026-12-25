@@ -103,10 +103,10 @@
     },
     "assetNotes": {
       "identity": "Supplied official NCDC logo; preserve proportions.",
-      "photography": "Original ASLM facade in the homepage introduction. Original ASLM/IHVN photographs have independent heritage frames and source credits. Studio-enhanced building asset preserved but unused.",
+      "photography": "AI-enhanced ASLM facade in the homepage introduction, labelled and source-credited. Original ASLM/IHVN photographs have independent heritage frames and source credits.",
       "comparison": "Removed. No sliding mask between unrelated campus and commissioning images.",
       "unused": "Original generated photographs remain unused on disk; label illustrative if reused.",
-      "sources": "Published source URLs centralized in src/lib/institution.ts.",
+      "sources": "Published source URLs centralized in frontend/src/lib/institution.ts.",
       "desired": "Higher-resolution archival campus photography."
     }
   },

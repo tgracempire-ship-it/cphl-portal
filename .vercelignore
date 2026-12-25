@@ -1,8 +1,11 @@
-node_modules
-.next
+**/node_modules
+**/.next
 .git
-.env
-.env.local
-package-lock.json
+**/.env
+**/.env.*
+**/.vercel
 coverage
-tsconfig.tsbuildinfo
+playwright-report
+test-results
+.impeccable/review
+**/tsconfig.tsbuildinfo

@@ -106,7 +106,7 @@ Amber warning text and pale amber surfaces identify illustrative or provisional 
 
 ### Neutral
 
-Chalk is the page canvas; white separates working surfaces. Muted green-grey surfaces, borders and ink create hierarchy without decoration. Dark mode overrides the semantic CSS variables in `src/app/globals.css`; the public introduction and footer retain their institutional dark anchors.
+Chalk is the page canvas; white separates working surfaces. Muted green-grey surfaces, borders and ink create hierarchy without decoration. Dark mode overrides the semantic CSS variables in `frontend/src/app/globals.css`; the public introduction and footer retain their institutional dark anchors.
 
 **The Evidence Rule.** Keep placeholder and illustrative notices visible beside the material they qualify.
 
@@ -174,7 +174,7 @@ Compact rounded status badges accompany text labels. Color supports the explicit
 
 ### Institutional Photography
 
-The original ASLM facade photograph anchors the homepage. IHVN commissioning and ASLM campus photographs appear in independent heritage frames with published source links. The studio-enhanced PNG remains available on disk but is not used in the current interface. Institutional sources are centralized in `src/lib/institution.ts`.
+The AI-enhanced studio treatment of the ASLM facade photograph anchors the homepage, with its enhancement labelled and source credited. IHVN commissioning and ASLM campus photographs appear in independent heritage frames with published source links. The original photograph remains preserved on disk. Institutional sources are centralized in `frontend/src/lib/institution.ts`.
 
 ### Referral Console
 
